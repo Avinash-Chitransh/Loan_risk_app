@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LoanRisk · AI Credit Assessment</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --border: #1e1e2e;
+    --accent: #e8c547;
+    --danger: #ff4d6d;
+    --safe: #4ade80;
+    --text: #e8e8f0;
+    --muted: #6b6b80;
+    --card: #13131c;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(232,197,71,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(232,197,71,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+  }
+
+  header {
+    padding: 3rem 2rem 2rem;
+    max-width: 900px;
+    margin: 0 auto;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .badge {
+    display: inline-block;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    padding: 3px 10px;
+    margin-bottom: 1.2rem;
+  }
+
+  h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(2.5rem, 6vw, 4.5rem);
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: #fff;
+  }
+
+  h1 em {
+    font-style: italic;
+    color: var(--accent);
+  }
+
+  .subtitle {
+    margin-top: 0.8rem;
+    font-size: 0.78rem;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+
+  .models-row {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+
+  .model-tag {
+    font-size: 0.65rem;
+    background: var(--border);
+    padding: 2px 8px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+  }
+
+  main {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 2rem;
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  .form-panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+  }
+
+  .panel-header {
+    padding: 1rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .panel-header::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .fields {
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  label {
+    font-size: 0.65rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .unit {
+    position: absolute;
+    right: 12px;
+    font-size: 0.7rem;
+    color: var(--muted);
+    pointer-events: none;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 2px;
+    background: var(--border);
+    outline: none;
+    cursor: pointer;
+    margin-top: 0.3rem;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.3);
+  }
+
+  .range-labels {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.3rem;
+  }
+
+  .range-labels span {
+    font-size: 0.6rem;
+    color: var(--muted);
+  }
+
+  .val-display {
+    font-size: 1.1rem;
+    color: var(--text);
+    font-weight: 500;
+    min-width: 80px;
+    text-align: right;
+  }
+
+  .field-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .predict-btn {
+    margin: 0 1.5rem 1.5rem;
+    width: calc(100% - 3rem);
+    padding: 0.9rem;
+    background: var(--accent);
+    color: #0a0a0f;
+    border: none;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    cursor: pointer;
+    font-weight: 500;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .predict-btn:hover {
+    background: #f0d060;
+    transform: translateY(-1px);
+  }
+
+  .predict-btn:active {
+    transform: translateY(0);
+  }
+
+  .predict-btn.loading::after {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%;
+    width: 100%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+    animation: shimmer 1s infinite;
+  }
+
+  @keyframes shimmer {
+    100% { left: 100%; }
+  }
+
+  /* Result panel */
+  .result-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .verdict-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 1.5rem;
+    text-align: center;
+    min-height: 200px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.4s;
+  }
+
+  .verdict-card.safe { border-color: var(--safe); }
+  .verdict-card.danger { border-color: var(--danger); }
+
+  .verdict-icon {
+    font-size: 3rem;
+    margin-bottom: 1rem;
+    transition: all 0.4s;
+  }
+
+  .verdict-label {
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.5rem;
+  }
+
+  .verdict-text {
+    font-family: 'DM Serif Display', serif;
+    font-size: 2rem;
+    transition: color 0.4s;
+  }
+
+  .verdict-text.safe { color: var(--safe); }
+  .verdict-text.danger { color: var(--danger); }
+  .verdict-text.idle { color: var(--muted); font-size: 1.2rem; font-family: 'DM Mono'; }
+
+  .risk-meter {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 1.5rem;
+  }
+
+  .meter-label {
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 1rem;
+  }
+
+  .meter-bar-wrap {
+    height: 8px;
+    background: var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .meter-bar {
+    height: 100%;
+    width: 0%;
+    transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1), background 0.4s;
+    background: var(--safe);
+  }
+
+  .meter-value {
+    margin-top: 0.7rem;
+    font-size: 1.8rem;
+    font-weight: 500;
+  }
+
+  .factors-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+  }
+
+  .factors-header {
+    padding: 0.8rem 1.2rem;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .factors-list {
+    padding: 1rem 1.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+  }
+
+  .factor-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.72rem;
+  }
+
+  .factor-name { color: var(--muted); }
+
+  .factor-bar-wrap {
+    flex: 1;
+    height: 3px;
+    background: var(--border);
+    margin: 0 0.8rem;
+    overflow: hidden;
+  }
+
+  .factor-bar {
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.6s;
+  }
+
+  .factor-val { color: var(--text); min-width: 30px; text-align: right; }
+
+  footer {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 1.5rem 2rem;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+  }
+
+  @media (max-width: 700px) {
+    main { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="badge">AdaBoost · XGBoost · ML</div>
+  <h1>Loan<em>Risk</em></h1>
+  <p class="subtitle">AI-powered credit default prediction · Real-time assessment</p>
+  <div class="models-row">
+    <span class="model-tag">ADABOOST</span>
+    <span class="model-tag">XGBOOST</span>
+    <span class="model-tag">SKLEARN</span>
+  </div>
+</header>
+
+<main>
+  <div class="form-panel">
+    <div class="panel-header">Applicant Profile</div>
+    <div class="fields">
+
+      <div class="field">
+        <div class="field-row">
+          <label>Age</label>
+          <span class="val-display" id="age-val">35 yrs</span>
+        </div>
+        <input type="range" id="age" min="21" max="65" value="35" oninput="update('age','age-val','',true,' yrs')">
+        <div class="range-labels"><span>21</span><span>65</span></div>
+      </div>
+
+      <div class="field">
+        <div class="field-row">
+          <label>Annual Income</label>
+          <span class="val-display" id="income-val">₹8.5L</span>
+        </div>
+        <input type="range" id="income" min="200000" max="1500000" step="10000" value="850000" oninput="update('income','income-val','₹',false,'L',100000)">
+        <div class="range-labels"><span>₹2L</span><span>₹15L</span></div>
+      </div>
+
+      <div class="field">
+        <div class="field-row">
+          <label>Credit Score</label>
+          <span class="val-display" id="credit-val">620</span>
+        </div>
+        <input type="range" id="credit" min="300" max="850" value="620" oninput="update('credit','credit-val')">
+        <div class="range-labels"><span>300</span><span>850</span></div>
+      </div>
+
+      <div class="field">
+        <div class="field-row">
+          <label>Loan Amount</label>
+          <span class="val-display" id="loan-val">₹3L</span>
+        </div>
+        <input type="range" id="loan" min="50000" max="1000000" step="10000" value="300000" oninput="update('loan','loan-val','₹',false,'L',100000)">
+        <div class="range-labels"><span>₹0.5L</span><span>₹10L</span></div>
+      </div>
+
+      <div class="field">
+        <div class="field-row">
+          <label>DTI Ratio</label>
+          <span class="val-display" id="dti-val">0.40</span>
+        </div>
+        <input type="range" id="dti" min="0.1" max="0.9" step="0.01" value="0.4" oninput="updateDTI()">
+        <div class="range-labels"><span>0.1</span><span>0.9</span></div>
+      </div>
+
+      <div class="field">
+        <div class="field-row">
+          <label>Employment Years</label>
+          <span class="val-display" id="emp-val">5 yrs</span>
+        </div>
+        <input type="range" id="emp" min="0" max="30" value="5" oninput="update('emp','emp-val','',true,' yrs')">
+        <div class="range-labels"><span>0</span><span>30</span></div>
+      </div>
+
+    </div>
+    <button class="predict-btn" id="predict-btn" onclick="predict()">▶ Run Risk Assessment</button>
+  </div>
+
+  <!-- Right panel -->
+  <div class="result-panel">
+    <div class="verdict-card" id="verdict-card">
+      <div class="verdict-icon" id="verdict-icon">◈</div>
+      <div class="verdict-label">Risk Verdict</div>
+      <div class="verdict-text idle" id="verdict-text">Awaiting input</div>
+    </div>
+
+    <div class="risk-meter">
+      <div class="meter-label">Default Probability</div>
+      <div class="meter-bar-wrap">
+        <div class="meter-bar" id="meter-bar"></div>
+      </div>
+      <div class="meter-value" id="meter-value" style="color:var(--muted)">—</div>
+    </div>
+
+    <div class="factors-card">
+      <div class="factors-header">Risk Factor Breakdown</div>
+      <div class="factors-list" id="factors-list">
+        <div class="factor-item">
+          <span class="factor-name">—</span>
+          <div class="factor-bar-wrap"><div class="factor-bar" style="width:0"></div></div>
+          <span class="factor-val">—</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <span>LoanRisk · AdaBoost + XGBoost Ensemble</span>
+  <span>6,000 training samples · For demonstration only</span>
+</footer>
+
+<script>
+function update(id, displayId, prefix='', isInt=false, suffix='', divisor=1) {
+  const val = parseFloat(document.getElementById(id).value);
+  let display;
+  if (divisor > 1) {
+    display = prefix + (val/divisor).toFixed(1) + suffix;
+  } else if (isInt) {
+    display = prefix + Math.round(val) + suffix;
+  } else {
+    display = prefix + val.toFixed(2) + suffix;
+  }
+  document.getElementById(displayId).textContent = display;
+}
+
+function updateDTI() {
+  const val = parseFloat(document.getElementById('dti').value);
+  document.getElementById('dti-val').textContent = val.toFixed(2);
+}
+
+// Simulate AdaBoost/XGBoost logic based on the notebook's risk formula
+function computeRiskScore(age, income, creditScore, loanAmount, dtiRatio, empYears) {
+  // Replicate notebook risk logic:
+  // risk_score = (loan_amount / income) * 2 + (1 - credit_score / 850) * 3 + dti_ratio * 2 - (employment_years / 30)
+  const riskScore = (loanAmount / income) * 2 +
+                    (1 - creditScore / 850) * 3 +
+                    dtiRatio * 2 -
+                    (empYears / 30);
+
+  // Sigmoid to get probability
+  const prob = 1 / (1 + Math.exp(-riskScore));
+  return { riskScore, prob };
+}
+
+function predict() {
+  const btn = document.getElementById('predict-btn');
+  btn.classList.add('loading');
+  btn.textContent = '⟳ Analyzing...';
+
+  setTimeout(() => {
+    const age = parseFloat(document.getElementById('age').value);
+    const income = parseFloat(document.getElementById('income').value);
+    const credit = parseFloat(document.getElementById('credit').value);
+    const loan = parseFloat(document.getElementById('loan').value);
+    const dti = parseFloat(document.getElementById('dti').value);
+    const emp = parseFloat(document.getElementById('emp').value);
+
+    const { riskScore, prob } = computeRiskScore(age, income, credit, loan, dti, emp);
+    const isDefault = prob > 0.5;
+
+    // Factor contributions
+    const f1 = Math.min(100, Math.abs((loan / income) * 2 / 7 * 100));
+    const f2 = Math.min(100, Math.abs((1 - credit / 850) * 3 / 7 * 100));
+    const f3 = Math.min(100, Math.abs(dti * 2 / 7 * 100));
+    const f4 = Math.min(100, Math.abs((emp / 30) / 7 * 100));
+
+    updateVerdict(isDefault, prob);
+    updateMeter(prob);
+    updateFactors(f1, f2, f3, f4, loanToIncomeRatio(loan, income));
+
+    btn.classList.remove('loading');
+    btn.textContent = '▶ Run Risk Assessment';
+  }, 800);
+}
+
+function loanToIncomeRatio(loan, income) {
+  return ((loan / income) * 100).toFixed(1) + '%';
+}
+
+function updateVerdict(isDefault, prob) {
+  const card = document.getElementById('verdict-card');
+  const icon = document.getElementById('verdict-icon');
+  const text = document.getElementById('verdict-text');
+
+  card.className = 'verdict-card ' + (isDefault ? 'danger' : 'safe');
+  icon.textContent = isDefault ? '⚠' : '✓';
+  text.className = 'verdict-text ' + (isDefault ? 'danger' : 'safe');
+  text.textContent = isDefault ? 'HIGH RISK' : 'LOW RISK';
+}
+
+function updateMeter(prob) {
+  const pct = (prob * 100).toFixed(1);
+  const bar = document.getElementById('meter-bar');
+  const val = document.getElementById('meter-value');
+
+  bar.style.width = pct + '%';
+  bar.style.background = prob > 0.7 ? 'var(--danger)' : prob > 0.4 ? 'var(--accent)' : 'var(--safe)';
+  val.style.color = prob > 0.7 ? 'var(--danger)' : prob > 0.4 ? 'var(--accent)' : 'var(--safe)';
+  val.textContent = pct + '%';
+}
+
+function updateFactors(f1, f2, f3, f4, ltiRatio) {
+  const factors = [
+    { name: 'Loan/Income Ratio', val: f1.toFixed(0) + '%', bar: f1 },
+    { name: 'Credit Score Risk', val: f2.toFixed(0) + '%', bar: f2 },
+    { name: 'DTI Pressure',      val: f3.toFixed(0) + '%', bar: f3 },
+    { name: 'Employment Stability', val: f4.toFixed(0) + '%', bar: f4 },
+  ];
+
+  const container = document.getElementById('factors-list');
+  container.innerHTML = factors.map(f => `
+    <div class="factor-item">
+      <span class="factor-name">${f.name}</span>
+      <div class="factor-bar-wrap">
+        <div class="factor-bar" style="width:${f.bar}%"></div>
+      </div>
+      <span class="factor-val">${f.val}</span>
+    </div>
+  `).join('');
+}
+</script>
+</body>
+</html>
